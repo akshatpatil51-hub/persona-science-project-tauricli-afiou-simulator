@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal capability for the main kiosk window. Core only — no network, no shell, no opener. The frontend needs no privileged APIs.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

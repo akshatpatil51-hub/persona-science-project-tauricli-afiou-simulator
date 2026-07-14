@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0",
+  "case_id": "OPERATION_TRUTH_BACKYARD_BURIALS",
+  "idle_reset_seconds": 30,
+  "analysis_duration_seconds": 20,
+  "evidence": [
+    {
+      "filename": "IMG_0417_recovered.png",
+      "display_label": "IMG_0417_recovered.png",
+      "recovery_note": "Recovered from corrupted SD card — backyard shed",
+      "condition": "glitch",
+      "treatment": "datamosh",
+      "analysis": {
+        "status": "PARTIAL RECONSTRUCTION",
+        "overall_confidence": 61,
+        "estimated_age_range": "35–48",
+        "estimated_build": "heavy · broad-shouldered",
+        "estimated_sex": "male",
+        "distinguishing_features": [
+          "Full mustache, well-groomed; no beard",
+          "Square face, strong jawline; thick neck",
+          "Uniform shirt with shoulder boards — 'SECURITY' patch, left chest"
+        ],
+        "narrative": "Reconstruction degraded by block corruption scattered across the frame. Profile consistent with a heavy-set, uniformed male presenting a hardened, authoritative affect. Estimate is partial — corroborate the uniform and role against site-access records before use.",
+        "cross_reference_hint": "Uniformed subject. Compare the estimated age band against the Forensic Anthropology burial sequence."
+      }
+    },
+    {
+      "filename": "CCTV_0032_corrupt.png",
+      "display_label": "CCTV_0032_corrupt.png",
+      "recovery_note": "Frame pulled from old CCTV drive — rear approach",
+      "condition": "corrupt",
+      "treatment": "decrypt",
+      "analysis": {
+        "status": "PARTIAL RECONSTRUCTION",
+        "overall_confidence": 47,
+        "estimated_age_range": "45–58",
+        "estimated_build": "heavy · stocky through neck and shoulders",
+        "estimated_sex": "male",
+        "distinguishing_features": [
+          "Recurs across multiple recovered frames, different dates",
+          "Profile inconsistent with the registered property owner on record",
+          "Round face, heavy jawline; grey flecking at the temples"
+        ],
+        "narrative": "This individual appears in several recovered images across different dates. Estimated profile is inconsistent with the current registered owner. Flag as unidentified recurring subject — do not treat as identification. Frame decrypt halted before completion; the lower region remains unresolved.",
+        "cross_reference_hint": "You saw a figure that isn't the current owner? Flag it at the AI Intelligence & Crime Analytics Unit."
+      }
+    },
+    {
+      "filename": "SDCARD_0088_glitch.png",
+      "display_label": "SDCARD_0088_glitch.png",
+      "recovery_note": "Water-damaged print, re-digitized",
+      "condition": "static",
+      "treatment": "metadata",
+      "analysis": {
+        "status": "LOW-CONFIDENCE ESTIMATE",
+        "overall_confidence": 28,
+        "estimated_age_range": "30–50",
+        "estimated_build": "indeterminate",
+        "estimated_sex": "female (low certainty)",
+        "distinguishing_features": [
+          "Long, dark, centre-parted hair — low certainty",
+          "Remaining facial data insufficient to reconstruct"
+        ],
+        "narrative": "Severe static, and the file's own metadata is corrupted — timestamps and location tags read as garbage. Any output here is a wide guess and should carry almost no evidentiary weight. Included to show how input quality collapses confidence.",
+        "cross_reference_hint": "Note how far the confidence dropped. Compare against a cleaner image at this same terminal."
+      }
+    },
+    {
+      "filename": "PRINT_0004_partial.png",
+      "display_label": "PRINT_0004_partial.png",
+      "recovery_note": "Recovered from corrupted SD card — backyard shed",
+      "condition": "partial",
+      "treatment": "withheld",
+      "analysis": {
+        "status": "CLEARED — RECORD PARTIALLY SEALED",
+        "cleared": true,
+        "overall_confidence": 44,
+        "estimated_age_range": "40–50",
+        "estimated_build": "[REDACTED]",
+        "estimated_sex": "[REDACTED]",
+        "distinguishing_features": [
+          "Registered property owner — cross-referenced and RULED OUT",
+          "[REDACTED]"
+        ],
+        "narrative": "Subject cross-referenced against the property registry and ruled out as the recurring figure. Under review protocol the remainder of this record is sealed; it is retained only to document the exclusion. This is not a suspect entry.",
+        "cross_reference_hint": "Subject cleared — nothing to pursue here. Return to the locker and run the recurring figure instead."
+      }
+    }
+  ]
+}

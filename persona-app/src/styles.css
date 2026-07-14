@@ -1,0 +1,1824 @@
+/* ============================================================================
+   PERSONA // AFIU — Identity Reconstruction Terminal
+   styles.css — design tokens (single source of truth) + all screen styles
+
+   Aesthetic north star: a darkened forensic-lab terminal at 2 a.m. Recovered
+   government software — functional, dense, unglamorous, quietly ominous.
+   Everything lives in phosphor teal + amber on near-black. RED IS RESERVED.
+   ============================================================================ */
+
+/* ---- Local fonts (bundled .woff2 — NEVER a CDN; fully offline) ------------ */
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/ui/fonts/IBMPlexMono-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/ui/fonts/IBMPlexMono-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/ui/fonts/IBMPlexMono-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/ui/fonts/JetBrainsMono-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/ui/fonts/JetBrainsMono-700.woff2") format("woff2");
+}
+
+/* ---- Design tokens (spec §1 — the single source of truth) ----------------- */
+:root {
+  /* Surface */
+  --bg-void:        #0B0E11;   /* near-black base */
+  --bg-panel:       #0E1317;   /* raised panels */
+  --bg-inset:       #070A0C;   /* recessed wells, image frames */
+  --grid-line:      #161E24;   /* hairline rules, table borders */
+
+  /* Phosphor (primary) */
+  --phosphor:       #34F5D0;   /* teal primary text / active */
+  --phosphor-dim:   #1E8C7A;   /* secondary text, labels */
+  --phosphor-faint: #0F3B36;   /* disabled, ghost text */
+
+  /* Amber (alt accent — timestamps, session data) */
+  --amber:          #F2B441;
+  --amber-dim:      #8A6A26;
+
+  /* Alert red — RESERVED. Only: evidence tags, LOW CONFIDENCE, redaction bars, NO DATA. */
+  --alert:          #FF3B3B;
+  --alert-dim:      #7A1D1D;
+
+  /* Type */
+  --font-mono: "IBM Plex Mono","JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+
+  /* Feel */
+  --scanline-opacity: 0.05;
+  --vignette-strength: 0.55;
+  --glitch-intensity: 1;      /* global multiplier, tunable */
+
+  /* Derived layout tokens */
+  --gap: 16px;
+  --gap-lg: 28px;
+  --pad-screen: 28px;
+  --radius: 3px;
+  --hairline: 1px solid var(--grid-line);
+  --glow-phosphor: 0 0 10px rgba(52, 245, 208, 0.25);
+  --glow-amber: 0 0 10px rgba(242, 180, 65, 0.22);
+  --glow-alert: 0 0 12px rgba(255, 59, 59, 0.35);
+}
+
+/* ---- Reset / kiosk base --------------------------------------------------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-void);
+  color: var(--phosphor);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow: hidden;                 /* kiosk: never scroll the shell */
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Kiosk hardening — no selection, no drag, no callout, no tap highlight. */
+* {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+img, canvas { -webkit-user-drag: none; user-drag: none; }
+
+/* Numbers never jitter — tabular figures everywhere they matter. */
+.num,
+.clock,
+.conf-value,
+.meter,
+.kv-value,
+.boot-line,
+.mono-figures { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+/* Cursor hidden after idle (class toggled from app.js). */
+body.cursor-hidden,
+body.cursor-hidden * { cursor: none !important; }
+
+/* ============================================================================
+   Global CRT texture layer — above content, never interactive (spec §1)
+   ============================================================================ */
+.tex {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+}
+/* Fine horizontal scanlines (~2px period). */
+.tex-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 1px,
+    rgba(0, 0, 0, 1) 2px,
+    rgba(0, 0, 0, 1) 3px
+  );
+  opacity: var(--scanline-opacity);
+  mix-blend-mode: multiply;
+}
+/* Soft CRT vignette darkening the corners. */
+.tex-vignette {
+  background: radial-gradient(
+    ellipse 120% 120% at 50% 45%,
+    rgba(0, 0, 0, 0) 55%,
+    rgba(0, 0, 0, calc(var(--vignette-strength) * 0.7)) 88%,
+    rgba(0, 0, 0, var(--vignette-strength)) 100%
+  );
+}
+/* Slow rolling scan bar drifting down every ~12s. */
+.tex-scanbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 140px;
+  top: -160px;
+  background: linear-gradient(
+    to bottom,
+    rgba(52, 245, 208, 0) 0%,
+    rgba(52, 245, 208, 0.035) 45%,
+    rgba(52, 245, 208, 0.06) 50%,
+    rgba(52, 245, 208, 0.035) 55%,
+    rgba(52, 245, 208, 0) 100%
+  );
+  animation: scanbar-drift 12s linear infinite;
+}
+@keyframes scanbar-drift {
+  0%   { transform: translateY(0); }
+  100% { transform: translateY(120vh); }
+}
+/* Barely-there phosphor flicker (subtle, ~8s, must not distract). */
+.crt { animation: crt-flicker 8s ease-in-out infinite; }
+@keyframes crt-flicker {
+  0%, 100% { filter: brightness(1); }
+  47%      { filter: brightness(1); }
+  48%      { filter: brightness(0.965); }
+  49%      { filter: brightness(1.02); }
+  50%      { filter: brightness(0.98); }
+  51%      { filter: brightness(1); }
+  92%      { filter: brightness(1); }
+  93%      { filter: brightness(0.97); }
+  94%      { filter: brightness(1); }
+}
+/* Respect reduced-motion: kill the animated textures, keep the static look. */
+@media (prefers-reduced-motion: reduce) {
+  .tex-scanbar { animation: none; display: none; }
+  .crt { animation: none; }
+}
+
+/* ============================================================================
+   Shell — persistent header / main / footer grid
+   ============================================================================ */
+.crt {
+  height: 100%;
+  display: block;
+  position: relative;
+}
+.shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+/* Header + footer are hidden during BOOT / FAULT for a full-bleed screen. */
+.crt[data-chrome="off"] .shell-header,
+.crt[data-chrome="off"] .shell-footer { visibility: hidden; }
+
+.shell-header,
+.shell-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 10px var(--pad-screen);
+  border-bottom: var(--hairline);
+  background: linear-gradient(180deg, var(--bg-panel), var(--bg-void));
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--phosphor-dim);
+  text-transform: uppercase;
+}
+.shell-footer {
+  border-bottom: none;
+  border-top: var(--hairline);
+  background: linear-gradient(0deg, var(--bg-panel), var(--bg-void));
+}
+.brand {
+  color: var(--phosphor);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-shadow: var(--glow-phosphor);
+}
+.brand .brand-sep { color: var(--phosphor-dim); margin: 0 6px; }
+.header-right,
+.footer-right { display: flex; align-items: center; gap: 18px; }
+.header-left,
+.footer-left { display: flex; align-items: center; gap: 16px; }
+.clock { color: var(--amber); letter-spacing: 0.08em; }
+
+/* Classification chip (amber, boxed) — reads as an official document stamp. */
+.stamp-chip {
+  color: var(--amber);
+  border: 1px solid var(--amber-dim);
+  border-radius: var(--radius);
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  background: rgba(242, 180, 65, 0.05);
+}
+/* Redaction bar — a classified field with its value inked out. The "OFFICER"
+   label stays faintly visible; the value is a solid dark bar. */
+.redaction { color: var(--phosphor-faint); display: inline-flex; align-items: center; }
+.redaction .ink {
+  display: inline-block;
+  width: 96px; height: 11px;
+  margin-left: 8px;
+  background: #05070A;
+  box-shadow: inset 0 0 0 1px #12181d;
+  border-radius: 1px;
+}
+.offline-badge {
+  color: var(--phosphor-dim);
+  border: 1px solid var(--phosphor-faint);
+  border-radius: var(--radius);
+  padding: 2px 8px;
+}
+.offline-badge::before {
+  content: "";
+  display: inline-block;
+  width: 6px; height: 6px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--phosphor);
+  box-shadow: var(--glow-phosphor);
+  vertical-align: middle;
+}
+.reset-hint {
+  color: var(--phosphor-dim);
+}
+.reset-hint kbd {
+  display: inline-block;
+  font: inherit;
+  color: var(--phosphor);
+  border: 1px solid var(--phosphor-faint);
+  border-radius: var(--radius);
+  padding: 0 6px;
+  margin: 0 2px;
+  background: var(--bg-inset);
+}
+
+/* Screen mount point. */
+#screen-root {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+.screen {
+  position: absolute;
+  inset: 0;
+  padding: var(--pad-screen);
+  animation: screen-in 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* A "snap-on" like a CRT settling after a channel change. */
+@keyframes screen-in {
+  0%   { opacity: 0; transform: translateY(-6px) scale(0.996); filter: brightness(1.6); }
+  38%  { opacity: 1; filter: brightness(1.08); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen { animation: screen-in-plain 160ms ease-out both; }
+  @keyframes screen-in-plain { from { opacity: 0; } to { opacity: 1; } }
+}
+
+/* Section labels — the little uppercase captions above panels. */
+.label {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--phosphor-dim);
+}
+.label--amber { color: var(--amber-dim); }
+.hr { height: 1px; background: var(--grid-line); border: none; margin: 12px 0; }
+
+/* ============================================================================
+   BOOT screen
+   ============================================================================ */
+.screen--boot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  text-align: center;
+}
+.boot-logo {
+  font-weight: 700;
+  font-size: clamp(48px, 9vw, 128px);
+  letter-spacing: 0.34em;
+  margin-left: 0.34em; /* optically re-center the letter-spacing */
+  color: var(--phosphor);
+  text-shadow: 0 0 22px rgba(52, 245, 208, 0.35), 0 0 2px rgba(52, 245, 208, 0.8);
+  animation: boot-logo-glow 3s ease-in-out infinite;
+}
+@keyframes boot-logo-glow {
+  0%, 100% { text-shadow: 0 0 22px rgba(52,245,208,0.35), 0 0 2px rgba(52,245,208,0.8); }
+  50%      { text-shadow: 0 0 34px rgba(52,245,208,0.55), 0 0 3px rgba(52,245,208,1); }
+}
+.boot-sub {
+  color: var(--phosphor-dim);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+.boot-log {
+  width: min(720px, 86vw);
+  min-height: 190px;
+  text-align: left;
+  background: var(--bg-inset);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  font-size: 13px;
+  color: var(--phosphor-dim);
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+}
+.boot-line { white-space: pre-wrap; }
+.boot-line .ok { color: var(--phosphor); }
+.boot-line .warn { color: var(--amber); }
+.boot-line--grant {
+  color: var(--phosphor);
+  font-weight: 700;
+  text-shadow: var(--glow-phosphor);
+  letter-spacing: 0.05em;
+}
+.boot-cursor {
+  display: inline-block;
+  width: 9px; height: 15px;
+  background: var(--phosphor);
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  animation: blink 1s steps(1) infinite;
+  box-shadow: var(--glow-phosphor);
+}
+@keyframes blink { 0%,50% { opacity: 1; } 50.01%,100% { opacity: 0; } }
+.boot-skip {
+  color: var(--phosphor-faint);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* ============================================================================
+   LIBRARY screen
+   ============================================================================ */
+.screen--library {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  grid-template-rows: auto 1fr;
+  gap: var(--gap-lg);
+  padding-bottom: var(--pad-screen);
+}
+.library-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.library-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--phosphor);
+}
+.library-title .sub { color: var(--phosphor-dim); font-weight: 400; font-size: 13px; margin-left: 12px; }
+.library-count { color: var(--amber); font-size: 13px; letter-spacing: 0.08em; }
+
+/* Evidence grid */
+.evidence-grid {
+  align-self: start;
+  overflow-y: auto;
+  max-height: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--gap);
+  padding-right: 6px;
+}
+.tile {
+  position: relative;
+  background: var(--bg-inset);
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+.tile canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.tile:hover,
+.tile.is-active {
+  border-color: var(--phosphor);
+  box-shadow: var(--glow-phosphor), inset 0 0 0 1px rgba(52,245,208,0.35);
+  transform: translateY(-1px);
+}
+.tile:active { transform: translateY(0); }
+/* Evidence tag corner (RED — reserved use). */
+.tile-tag {
+  position: absolute;
+  top: 0; right: 0;
+  background: var(--alert);
+  color: #0B0E11;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 2px 7px;
+  border-bottom-left-radius: var(--radius);
+}
+/* Condition badge (amber, lower-left). */
+.tile-cond {
+  position: absolute;
+  bottom: 6px; left: 6px;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber);
+  background: rgba(7,10,12,0.78);
+  border: 1px solid var(--amber-dim);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+
+/* Sidebar (recovery note + begin affordance). */
+.library-side {
+  background: var(--bg-panel);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.side-filename {
+  color: var(--phosphor);
+  font-weight: 500;
+  font-size: 14px;
+  word-break: break-all;
+}
+.side-note {
+  color: var(--phosphor-dim);
+  font-size: 13px;
+  line-height: 1.6;
+  flex: 1;
+}
+.side-empty { color: var(--phosphor-faint); font-style: normal; }
+.side-meta { font-size: 12px; color: var(--amber-dim); letter-spacing: 0.06em; }
+.side-meta b { color: var(--amber); font-weight: 500; }
+.begin-cta {
+  margin-top: auto;
+  border: 1px solid var(--phosphor-dim);
+  color: var(--phosphor);
+  background: rgba(52,245,208,0.05);
+  padding: 12px;
+  text-align: center;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+.begin-cta:hover { background: rgba(52,245,208,0.12); box-shadow: var(--glow-phosphor); }
+.begin-cta[aria-disabled="true"] {
+  border-color: var(--phosphor-faint);
+  color: var(--phosphor-faint);
+  background: transparent;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* ============================================================================
+   ANALYSIS screen (theatre only — drives no computation)
+   ============================================================================ */
+.screen--analysis {
+  display: grid;
+  grid-template-columns: minmax(320px, 46%) 1fr;
+  gap: var(--gap-lg);
+  align-content: start;
+}
+.analysis-title {
+  grid-column: 1 / -1;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--phosphor);
+  display: flex; align-items: center; gap: 14px;
+}
+.analysis-title .dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--amber);
+  box-shadow: var(--glow-amber);
+  animation: pulse 1.1s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+/* Recessed image inset with scanning sweep. */
+.scan-frame {
+  position: relative;
+  background: var(--bg-inset);
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: inset 0 0 60px rgba(0,0,0,0.75);
+  aspect-ratio: 4 / 3;
+}
+.scan-frame canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scan-sweep {
+  position: absolute;
+  left: 0; right: 0; height: 2px;
+  top: 0;
+  background: var(--phosphor);
+  box-shadow: 0 0 14px 3px rgba(52,245,208,0.6);
+  animation: sweep 2.6s ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+.scan-sweep::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0; height: 46px;
+  background: linear-gradient(to bottom, rgba(52,245,208,0.16), rgba(52,245,208,0));
+}
+@keyframes sweep {
+  0%   { top: -4%; }
+  100% { top: 100%; }
+}
+.scan-frame .corner {
+  position: absolute;
+  width: 16px; height: 16px;
+  border: 2px solid var(--phosphor-dim);
+  pointer-events: none;
+}
+.scan-frame .corner.tl { top: 8px; left: 8px; border-right: none; border-bottom: none; }
+.scan-frame .corner.tr { top: 8px; right: 8px; border-left: none; border-bottom: none; }
+.scan-frame .corner.bl { bottom: 8px; left: 8px; border-right: none; border-top: none; }
+.scan-frame .corner.br { bottom: 8px; right: 8px; border-left: none; border-top: none; }
+.scan-caption {
+  position: absolute;
+  left: 10px; bottom: 8px;
+  font-size: 11px;
+  color: var(--amber);
+  letter-spacing: 0.08em;
+  background: rgba(7,10,12,0.72);
+  padding: 2px 7px;
+  border-radius: 2px;
+}
+
+/* Progress + status log column. */
+.analysis-right { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+.progress-block { display: flex; flex-direction: column; gap: 8px; }
+.progress-readout {
+  display: flex; align-items: baseline; justify-content: space-between;
+}
+.progress-pct {
+  font-size: 44px;
+  font-weight: 700;
+  color: var(--phosphor);
+  text-shadow: var(--glow-phosphor);
+  line-height: 1;
+}
+.progress-eta { color: var(--phosphor-dim); font-size: 12px; letter-spacing: 0.08em; }
+.meter {
+  position: relative;
+  height: 12px;
+  background: var(--bg-inset);
+  border: 1px solid var(--grid-line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.meter-fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, var(--phosphor-dim), var(--phosphor));
+  box-shadow: var(--glow-phosphor);
+  transition: width 120ms linear;
+}
+/* Faint tick marks over the meter. */
+.meter::after {
+  content: "";
+  position: absolute; inset: 0;
+  background-image: repeating-linear-gradient(90deg,
+    rgba(11,14,17,0) 0, rgba(11,14,17,0) 9px,
+    rgba(11,14,17,0.9) 9px, rgba(11,14,17,0.9) 10px);
+  pointer-events: none;
+}
+
+.status-log {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-inset);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.status-line { color: var(--phosphor-dim); white-space: pre-wrap; }
+.status-line .tag { color: var(--amber); }
+.status-line.new { color: var(--phosphor); }
+.status-line .caret {
+  display: inline-block; width: 8px; height: 14px;
+  background: var(--phosphor); margin-left: 4px; vertical-align: text-bottom;
+  animation: blink 1s steps(1) infinite;
+}
+
+/* ============================================================================
+   RESULTS screen
+   ============================================================================ */
+.screen--results {
+  display: grid;
+  grid-template-rows: auto 1fr auto;   /* banner · body · cross-reference */
+  gap: 18px;
+  overflow: hidden;
+}
+/* Status banner. Color by status string (spec §7). */
+.status-banner {
+  display: flex; align-items: center; gap: 16px;
+  padding: 12px 18px;
+  border: 1px solid var(--grid-line);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.status-banner .st-text { font-weight: 700; font-size: 16px; }
+.status-banner .st-file { margin-left: auto; color: var(--phosphor-dim); font-size: 12px; text-transform: none; letter-spacing: 0.04em; }
+.status-banner.st--partial { border-left-color: var(--phosphor); }
+.status-banner.st--partial .st-text { color: var(--phosphor); text-shadow: var(--glow-phosphor); }
+.status-banner.st--low { border-left-color: var(--amber); }
+.status-banner.st--low .st-text { color: var(--amber); text-shadow: var(--glow-amber); }
+.status-banner.st--nodata { border-left-color: var(--alert); }
+.status-banner.st--nodata .st-text { color: var(--alert); text-shadow: var(--glow-alert); }
+
+.results-body {
+  display: grid;
+  /* Proportional (fr-based) side columns: on any viewport the center readout
+     shrinks *proportionally* instead of being crushed by fixed side tracks.
+     On the 1280×720 kiosk this resolves to roughly 300 / 590 / 300. */
+  grid-template-columns: minmax(160px, 0.55fr) minmax(0, 1.1fr) minmax(160px, 0.55fr);
+  gap: 18px;
+  min-height: 0;
+}
+.panel {
+  background: var(--bg-panel);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Reconstruction panel (left) — deliberately imperfect ghost. */
+.recon-frame {
+  position: relative;
+  background: var(--bg-inset);
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  box-shadow: inset 0 0 50px rgba(0,0,0,0.7);
+}
+.recon-frame canvas { display: block; width: 100%; height: 100%; }
+.recon-caption {
+  font-size: 11px; color: var(--phosphor-dim);
+  letter-spacing: 0.1em; text-transform: uppercase; text-align: center;
+}
+.recon-caption .est { color: var(--amber); }
+
+/* Center readout column. */
+.readout { gap: 16px; overflow-y: auto; }
+.kv {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.kv-cell {
+  background: var(--bg-inset);
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.kv-key { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--phosphor-dim); }
+.kv-value {
+  font-size: 15px;
+  color: var(--phosphor);
+  margin-top: 4px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  word-break: break-word;   /* long values (e.g. "indeterminate") wrap, never clip */
+}
+.kv-value.muted { color: var(--phosphor-faint); }
+
+.features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.features li {
+  position: relative;
+  padding-left: 18px;
+  color: var(--phosphor);
+  font-size: 13.5px;
+}
+.features li::before {
+  content: "▸";
+  position: absolute; left: 0;
+  color: var(--phosphor-dim);
+}
+.features li.redacted { color: var(--alert); }
+.features li.redacted::before { content: "▪"; color: var(--alert); }
+
+.narrative {
+  color: var(--phosphor-dim);
+  font-size: 13px;
+  line-height: 1.65;
+  border-left: 2px solid var(--grid-line);
+  padding-left: 12px;
+}
+
+/* Confidence column (right) — the visual anchor. */
+.conf-block { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.conf-value {
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 0.95;
+  text-align: center;
+}
+.conf-value .pct { font-size: 30px; font-weight: 500; opacity: 0.7; }
+.conf-meter {
+  position: relative;
+  height: 16px;
+  background: var(--bg-inset);
+  border: 1px solid var(--grid-line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.conf-meter-fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 0%;
+  transition: width 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.conf-flag {
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+/* Threshold coloring (spec §7). */
+.conf--partial .conf-value { color: var(--phosphor); text-shadow: var(--glow-phosphor); }
+.conf--partial .conf-meter-fill { background: linear-gradient(90deg, var(--phosphor-dim), var(--phosphor)); box-shadow: var(--glow-phosphor); }
+.conf--partial .conf-flag { color: var(--phosphor); border-color: var(--phosphor-faint); }
+
+.conf--low .conf-value { color: var(--amber); text-shadow: var(--glow-amber); }
+.conf--low .conf-meter-fill { background: linear-gradient(90deg, var(--amber-dim), var(--amber)); box-shadow: var(--glow-amber); }
+.conf--low .conf-flag { color: var(--amber); border-color: var(--amber-dim); }
+
+.conf--flag .conf-value { color: var(--alert); text-shadow: var(--glow-alert); }
+.conf--flag .conf-meter-fill { background: linear-gradient(90deg, var(--alert-dim), var(--alert)); box-shadow: var(--glow-alert); }
+.conf--flag .conf-flag { color: var(--alert); border-color: var(--alert-dim); }
+
+.conf--nodata .conf-value { color: var(--alert); text-shadow: var(--glow-alert); }
+.conf--nodata .conf-meter-fill { width: 0% !important; background: transparent; }
+.conf--nodata .conf-flag { color: var(--alert); border-color: var(--alert-dim); background: rgba(255,59,59,0.06); }
+
+/* The required, always-present hedge. */
+.estimate-line {
+  text-align: center;
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  border-top: 1px dashed var(--amber-dim);
+  border-bottom: 1px dashed var(--amber-dim);
+  padding: 8px 4px;
+}
+
+/* Cross-reference callout — the handoff. Last thing the eye lands on. */
+.xref {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(90deg, rgba(242,180,65,0.10), rgba(242,180,65,0.02));
+  border: 1px solid var(--amber-dim);
+  border-left: 4px solid var(--amber);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  animation: xref-glow 2.4s ease-in-out infinite;
+}
+@keyframes xref-glow {
+  0%,100% { box-shadow: 0 0 0 rgba(242,180,65,0); }
+  50%     { box-shadow: 0 0 22px rgba(242,180,65,0.14); }
+}
+.xref-icon {
+  flex: none;
+  color: var(--amber);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+  text-transform: uppercase;
+  border: 1px solid var(--amber-dim);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+.xref-text { color: var(--amber); font-size: 14px; line-height: 1.5; }
+
+/* ============================================================================
+   FAULT screen — in-world manifest failure (never a blank/crash)
+   ============================================================================ */
+.screen--fault {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+}
+.fault-box {
+  max-width: 640px;
+  border: 1px solid var(--alert-dim);
+  border-left: 4px solid var(--alert);
+  background: rgba(255,59,59,0.05);
+  border-radius: var(--radius);
+  padding: 28px 32px;
+  box-shadow: var(--glow-alert);
+}
+.fault-title {
+  color: var(--alert);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: var(--glow-alert);
+  margin-bottom: 12px;
+}
+.fault-code { color: var(--alert-dim); font-size: 12px; letter-spacing: 0.14em; margin-bottom: 16px; }
+.fault-body { color: var(--phosphor-dim); font-size: 14px; line-height: 1.7; }
+.fault-hint { color: var(--phosphor-faint); font-size: 12px; margin-top: 18px; letter-spacing: 0.06em; }
+
+/* ============================================================================
+   Scrollbars — thin, in-palette (kiosk rarely scrolls, but keep it on-theme).
+   ============================================================================ */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-inset); }
+::-webkit-scrollbar-thumb { background: var(--phosphor-faint); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--phosphor-dim); }
+
+/* ============================================================================
+   PHASE 2 — atmosphere & micro-interaction polish
+   All motion here is decorative. It drives no computation and changes no state
+   except the tactile select "lock-on" (which just delays the existing
+   transition). Everything respects prefers-reduced-motion at the bottom.
+   ============================================================================ */
+
+/* ---- CRT power-on (plays once at launch) ---------------------------------- */
+.power-on {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  background: #05070a;
+  opacity: 0;
+  visibility: hidden;
+}
+.power-on.fire {
+  visibility: visible;
+  animation: power-seq 700ms ease-out forwards;
+}
+@keyframes power-seq {
+  0%   { opacity: 1; clip-path: inset(49.7% 0 49.7% 0); background: #EAFBF7; }
+  16%  { opacity: 1; clip-path: inset(49.4% 0 49.4% 0); background: #CFF7EE; }
+  42%  { opacity: 1; clip-path: inset(0 0 0 0);         background: #0B0E11; }
+  100% { opacity: 0; clip-path: inset(0 0 0 0);         background: #0B0E11; }
+}
+
+/* ---- Channel-change cut (flashed once per screen transition) --------------- */
+.tex-switch { opacity: 0; }
+.tex-switch.fire { animation: switch-cut 240ms ease-out 1; }
+@keyframes switch-cut {
+  0% {
+    opacity: 1;
+    transform: translateY(-24%);
+    background: linear-gradient(
+      to bottom,
+      rgba(52, 245, 208, 0) 45%,
+      rgba(52, 245, 208, 0.12) 50%,
+      rgba(52, 245, 208, 0) 55%
+    );
+  }
+  60%  { opacity: 0.5; }
+  100% { opacity: 0; transform: translateY(24%); }
+}
+
+/* ---- Classified watermark seal (faint, non-interactive) ------------------- */
+.stamp-seal {
+  position: absolute;
+  right: 30px;
+  bottom: 74px;
+  z-index: 5;
+  pointer-events: none;
+  text-align: center;
+  transform: rotate(-11deg);
+  opacity: 0.06;
+  color: var(--phosphor);
+  mix-blend-mode: screen;
+}
+.crt[data-chrome="off"] .stamp-seal { display: none; }
+.stamp-seal .stamp-ring {
+  display: block;
+  width: 116px; height: 116px;
+  margin: 0 auto 8px;
+  line-height: 110px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+}
+.stamp-seal .stamp-line { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.24em; }
+.stamp-seal .stamp-line.dim { font-size: 9px; opacity: 0.7; margin-top: 2px; }
+
+/* ---- Evidence tiles: alive + tactile --------------------------------------- */
+/* Static scanline overlay on every tile. */
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0 2px,
+    rgba(0, 0, 0, 0.30) 2px 3px
+  );
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+}
+/* Slow drifting phosphor sheen — makes the "signal" feel live. */
+.tile::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; height: 42%;
+  top: -42%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(52, 245, 208, 0) 0%,
+    rgba(52, 245, 208, 0.05) 50%,
+    rgba(52, 245, 208, 0) 100%
+  );
+  animation: tile-sheen 6s linear infinite;
+}
+@keyframes tile-sheen {
+  0%   { transform: translateY(0); }
+  100% { transform: translateY(340%); }
+}
+/* Targeting reticle — four corner brackets, shown when focused/hovered. */
+.tile-reticle {
+  position: absolute;
+  inset: 6px;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  --b: var(--phosphor);
+  background:
+    linear-gradient(var(--b), var(--b)) 0 0 / 14px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) 0 0 / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) 100% 0 / 14px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) 100% 0 / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) 0 100% / 14px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) 0 100% / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) 100% 100% / 14px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) 100% 100% / 2px 14px no-repeat;
+  filter: drop-shadow(0 0 4px rgba(52, 245, 208, 0.5));
+}
+.tile:hover .tile-reticle,
+.tile.is-active .tile-reticle { opacity: 1; }
+.tile.is-active .tile-reticle { animation: reticle-pulse 1.5s ease-in-out infinite; }
+@keyframes reticle-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+/* Periodic signal glitch (JS adds .glitching to a random tile). */
+.tile.glitching canvas { animation: tile-glitch 200ms steps(3) 1; }
+@keyframes tile-glitch {
+  0%   { transform: translate(0, 0); filter: none; }
+  25%  { transform: translate(-3px, 1px); filter: brightness(1.35); }
+  50%  { transform: translate(4px, -1px); filter: brightness(0.85); }
+  75%  { transform: translate(-2px, 0); filter: brightness(1.15); }
+  100% { transform: translate(0, 0); filter: none; }
+}
+/* Tactile "lock-on" when an evidence tile is selected. */
+.tile.locking { animation: tile-lock 280ms ease-out; z-index: 6; }
+@keyframes tile-lock {
+  0%   { box-shadow: var(--glow-phosphor); }
+  30%  { box-shadow: 0 0 0 2px var(--phosphor), 0 0 28px rgba(52, 245, 208, 0.6); }
+  100% { box-shadow: 0 0 0 1px var(--phosphor), var(--glow-phosphor); }
+}
+.tile.locking .tile-reticle { animation: reticle-snap 280ms ease-out forwards; }
+@keyframes reticle-snap {
+  0%   { inset: 2px; opacity: 1; }
+  100% { inset: 11px; opacity: 0.35; }
+}
+
+/* ---- Sidebar detail: animate in on change --------------------------------- */
+.side-detail { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.side-detail.side-anim { animation: side-pop 240ms ease-out; }
+@keyframes side-pop {
+  0%   { opacity: 0; transform: translateX(7px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ---- Boot: progress bar + earned pacing ----------------------------------- */
+.boot-progress {
+  width: min(720px, 86vw);
+  height: 6px;
+  background: var(--bg-inset);
+  border: 1px solid var(--grid-line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.boot-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--phosphor-dim), var(--phosphor));
+  box-shadow: var(--glow-phosphor);
+  transition: width 220ms ease-out;
+}
+
+/* ---- Reconstruction reveal (results) -------------------------------------- */
+.recon-frame canvas { animation: recon-reveal 820ms ease-out both; }
+@keyframes recon-reveal {
+  0%   { clip-path: inset(0 0 100% 0); opacity: 0.25; filter: brightness(1.5); }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; filter: none; }
+}
+.recon-frame::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; height: 3px; top: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--phosphor);
+  box-shadow: 0 0 12px 2px rgba(52, 245, 208, 0.6);
+  opacity: 0;
+  animation: recon-sweep 820ms ease-out 1;
+}
+@keyframes recon-sweep {
+  0%   { top: 0; opacity: 0.9; }
+  100% { top: 100%; opacity: 0; }
+}
+
+/* Reduced-motion: drop the decorative loops but keep static presence. */
+@media (prefers-reduced-motion: reduce) {
+  .tile::before,
+  .tile.is-active .tile-reticle { animation: none; }
+  .tile.glitching canvas,
+  .tile.locking,
+  .tile.locking .tile-reticle { animation: none; }
+  .recon-frame canvas { animation: none; }
+  .recon-frame::after { display: none; }
+  .tex-switch.fire,
+  .power-on.fire { animation-duration: 1ms; }
+  .side-detail.side-anim { animation: none; }
+}
+
+/* ============================================================================
+   PROMPT 3 — CINEMATIC HERO SCREENS
+   All of this is theatre. It computes nothing. The drama lives in the PROCESS;
+   the RESULT stays hedged (spec §0 tension — no match-found triumph, ever).
+   --fx-tier / [data-fx]: 2 = full, 1 = reduced, 0 = minimal (weak hardware).
+   ============================================================================ */
+:root { --fx-tier: 2; }
+
+/* ---- ACCESS / cold open ---------------------------------------------------- */
+.screen--access {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  overflow: hidden;
+}
+/* CRT hold-roll that settles during power-on. */
+.screen--access.rolling { animation: hold-roll 900ms ease-out 1; }
+@keyframes hold-roll {
+  0%   { transform: translateY(-38%); filter: brightness(2.2) contrast(1.4); }
+  55%  { transform: translateY(4%); filter: brightness(1.25); }
+  78%  { transform: translateY(-1.2%); }
+  100% { transform: none; filter: none; }
+}
+.access-stage {
+  position: relative;
+  width: min(860px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.access-logo {
+  font-weight: 700;
+  font-size: clamp(38px, 6.5vw, 84px);
+  letter-spacing: 0.34em;
+  margin-left: 0.34em;
+  color: var(--phosphor);
+  text-shadow: 0 0 22px rgba(52,245,208,0.35), 0 0 2px rgba(52,245,208,0.8);
+}
+.access-sub {
+  color: var(--phosphor-dim);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+/* POST cascade — fast, dense, terse. */
+.post-log {
+  width: 100%;
+  height: 148px;
+  overflow: hidden;
+  background: var(--bg-inset);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--phosphor-dim);
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.post-line { white-space: pre; }
+.post-line .ok { color: var(--phosphor); }
+.post-line .deg { color: var(--amber); }
+
+/* Biometric theatre: iris canvas + credential decrypt. */
+.bio-row {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  min-height: 150px;
+}
+.bio-iris { display: block; }
+.bio-cred {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+.bio-cred .cred-label { font-size: 10px; letter-spacing: 0.2em; color: var(--phosphor-dim); text-transform: uppercase; }
+.bio-cred .cred-value { color: var(--phosphor); font-weight: 500; min-width: 26ch; }
+.bio-cred .cred-status { color: var(--amber); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+
+/* Clearance seal + stamp. */
+.seal-wrap {
+  position: relative;
+  width: 150px; height: 150px;
+  display: grid;
+  place-items: center;
+}
+.seal-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--phosphor-dim);
+  border-radius: 50%;
+  animation: seal-spin 7s linear infinite;
+}
+.seal-ring.r2 {
+  inset: 14px;
+  border: 1px solid var(--phosphor-faint);
+  border-top-color: var(--phosphor);
+  animation: seal-spin 3.2s linear infinite reverse;
+}
+@keyframes seal-spin { to { transform: rotate(360deg); } }
+.seal-core {
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: 0.3em;
+  margin-left: 0.3em;
+  color: var(--phosphor);
+  text-shadow: var(--glow-phosphor);
+}
+.grant-stamp {
+  border: 2px solid var(--phosphor);
+  color: var(--phosphor);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 12px 26px;
+  border-radius: var(--radius);
+  background: rgba(52,245,208,0.06);
+  text-shadow: var(--glow-phosphor);
+  box-shadow: var(--glow-phosphor), inset 0 0 22px rgba(52,245,208,0.08);
+  animation: stamp-in 260ms cubic-bezier(0.15, 1.4, 0.4, 1) both;
+}
+@keyframes stamp-in {
+  0%   { transform: scale(1.7); opacity: 0; filter: blur(2px); }
+  60%  { transform: scale(0.96); opacity: 1; filter: none; }
+  100% { transform: scale(1); }
+}
+/* Subtle screen-shake on the stamp punch. */
+.crt.shake { animation: crt-shake 220ms ease-out 1; }
+@keyframes crt-shake {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(1.5px, -2px); }
+  50%  { transform: translate(-2px, 1px); }
+  75%  { transform: translate(1px, 1.5px); }
+  100% { transform: translate(0, 0); }
+}
+/* Glitch-wipe out of ACCESS (auto-advance path only; skip is instant). */
+.screen--access.wiping { animation: access-wipe 240ms steps(4) forwards; }
+@keyframes access-wipe {
+  0%   { clip-path: inset(0 0 0 0); transform: translateX(0); opacity: 1; }
+  35%  { clip-path: inset(12% 0 34% 0); transform: translateX(-14px); }
+  70%  { clip-path: inset(48% 0 8% 0); transform: translateX(18px); }
+  100% { clip-path: inset(50% 0 50% 0); transform: translateX(0); opacity: 0; }
+}
+
+/* Cold-open corner chrome (header/footer are hidden on ACCESS). */
+.access-chrome {
+  position: absolute;
+  inset: 14px 18px;
+  pointer-events: none;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--phosphor-dim);
+}
+.access-chrome .ac { position: absolute; display: flex; gap: 14px; align-items: center; }
+.access-chrome .ac.tl { top: 0; left: 0; }
+.access-chrome .ac.tr { top: 0; right: 0; }
+.access-chrome .ac.bl { bottom: 0; left: 0; }
+.access-chrome .ac.br { bottom: 0; right: 0; }
+.access-chrome .conf-stamp {
+  color: var(--alert);
+  border: 1px solid var(--alert-dim);
+  padding: 1px 7px;
+  border-radius: 2px;
+  font-weight: 700;
+}
+.access-chrome .ac-clock { color: var(--amber); }
+/* Tiny radar ping. */
+.radar {
+  position: relative;
+  width: 26px; height: 26px;
+  border: 1px solid var(--phosphor-faint);
+  border-radius: 50%;
+}
+.radar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--phosphor);
+  animation: radar-ping 2.4s ease-out infinite;
+}
+.radar::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 45%; height: 1px;
+  background: var(--phosphor-dim);
+  transform-origin: 0 0;
+  animation: seal-spin 3s linear infinite;
+}
+@keyframes radar-ping {
+  0%   { transform: scale(0.25); opacity: 0.9; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+
+/* ---- ANALYSER — fullscreen command-center HUD ------------------------------ */
+.screen--hud {
+  display: grid;
+  /* fr-based satellites so the center stage always keeps the lion's share
+     (~300/620/300 on a 1280-wide kiosk; proportional on anything smaller). */
+  grid-template-columns: minmax(150px, 0.55fr) minmax(0, 1.15fr) minmax(150px, 0.55fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.72fr) auto;
+  gap: 12px;
+  padding: 16px var(--pad-screen) 14px;
+}
+.hud-title {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--phosphor);
+}
+.hud-title .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--amber);
+  box-shadow: var(--glow-amber);
+  animation: pulse 1.1s ease-in-out infinite;
+}
+.hud-title .hud-file { color: var(--amber); text-transform: none; letter-spacing: 0.04em; }
+.hud-title .hud-phase {
+  margin-left: auto;
+  color: var(--phosphor-dim);
+  font-size: 11px;
+  border: 1px solid var(--grid-line);
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  min-width: 21ch;
+  text-align: center;
+}
+.hud-title .hud-phase.halted { color: var(--alert); border-color: var(--alert-dim); }
+
+/* Generic HUD panel: thin rules, header strip, status LED. */
+.hpanel {
+  position: relative;
+  background: var(--bg-panel);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.hpanel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: var(--hairline);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--phosphor-dim);
+  flex: none;
+}
+.hpanel-head .led {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--phosphor);
+  box-shadow: 0 0 5px rgba(52,245,208,0.7);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.hpanel-head .led.amber { background: var(--amber); box-shadow: 0 0 5px rgba(242,180,65,0.7); }
+.hpanel-body { flex: 1; min-height: 0; position: relative; }
+.hpanel-body canvas { display: block; width: 100%; height: 100%; }
+/* Satellite panels dim during the compile/hedge deflation beat. */
+.screen--hud.hud--dim .hpanel:not(.hpanel--stage) { opacity: 0.42; transition: opacity 900ms ease; }
+.screen--hud .hpanel { transition: opacity 300ms ease; }
+
+/* Panel boot-in stagger. */
+.hpanel { animation: hpanel-in 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.hpanel:nth-child(2) { animation-delay: 40ms; }
+.hpanel:nth-child(3) { animation-delay: 90ms; }
+.hpanel:nth-child(4) { animation-delay: 140ms; }
+.hpanel:nth-child(5) { animation-delay: 190ms; }
+.hpanel:nth-child(6) { animation-delay: 240ms; }
+.hpanel:nth-child(7) { animation-delay: 290ms; }
+@keyframes hpanel-in {
+  0%   { opacity: 0; transform: translateY(6px); filter: brightness(1.5); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+/* Center stage — the subject. */
+.hpanel--stage { grid-row: 2 / 4; grid-column: 2; background: var(--bg-inset); }
+.stage-well {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.stage-well canvas.stage-img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  animation: stage-ingest 420ms cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+@keyframes stage-ingest {
+  0%   { transform: scale(1.35); opacity: 0; filter: brightness(2); }
+  70%  { transform: scale(0.99); opacity: 1; }
+  100% { transform: scale(1); filter: none; }
+}
+/* Stage glitch pulse (JS toggles .zap; frequency scales with input damage).
+   Modelled on real analog artifacts, not random noise: horizontal tearing
+   (steps + translateX only — a damaged signal never shifts vertically),
+   chroma separation (offset red/cyan ghosts), then a clean snap back. */
+.stage-well.zap canvas.stage-img { animation: stage-zap 170ms steps(4) 1; }
+@keyframes stage-zap {
+  0%   { transform: translateX(0); filter: none; }
+  25%  { transform: translateX(-6px);
+         filter: drop-shadow(3px 0 rgba(255, 40, 70, 0.45)) drop-shadow(-3px 0 rgba(0, 245, 220, 0.45)); }
+  50%  { transform: translateX(4px);
+         filter: drop-shadow(-2px 0 rgba(255, 40, 70, 0.35)) drop-shadow(2px 0 rgba(0, 245, 220, 0.35)) brightness(1.25); }
+  75%  { transform: translateX(-2px) ; filter: brightness(0.8); }
+  100% { transform: translateX(0); filter: none; }
+}
+/* Momentary tear band — a strip of dropped signal riding the zap. */
+.stage-well.zap::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: 38%;
+  height: 7px;
+  background: rgba(0, 0, 0, 0.85);
+  box-shadow: 0 1px 0 rgba(52, 245, 208, 0.25);
+  animation: tear-band 170ms steps(2) 1;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes tear-band {
+  0%   { transform: translateY(0) translateX(-8px); }
+  50%  { transform: translateY(26px) translateX(10px); }
+  100% { transform: translateY(44px) translateX(0); }
+}
+/* Laser sweep across the stage. */
+.stage-sweep {
+  position: absolute;
+  left: 0; right: 0; height: 2px; top: -3%;
+  background: var(--phosphor);
+  box-shadow: 0 0 16px 4px rgba(52,245,208,0.55);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.stage-sweep::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 2px; height: 52px;
+  background: linear-gradient(to bottom, rgba(52,245,208,0.15), transparent);
+}
+/* Traveling reticle brackets (JS positions via transform). */
+.stage-bracket {
+  position: absolute;
+  width: 26px; height: 26px;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 0 4px rgba(52,245,208,0.6));
+}
+.stage-bracket::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--phosphor);
+}
+.stage-bracket.tl::before { border-right: none; border-bottom: none; }
+.stage-bracket.tr::before { border-left: none; border-bottom: none; }
+.stage-bracket.bl::before { border-right: none; border-top: none; }
+.stage-bracket.br::before { border-left: none; border-top: none; }
+/* Landmark markers popping onto the subject. */
+.lm {
+  position: absolute;
+  width: 14px; height: 14px;
+  margin: -7px 0 0 -7px;
+  pointer-events: none;
+  animation: lm-pop 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.lm::before, .lm::after {
+  content: "";
+  position: absolute;
+  background: var(--phosphor);
+}
+.lm::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+.lm::after { top: 50%; left: 0; right: 0; height: 1px; }
+.lm .lm-label {
+  position: absolute;
+  left: 16px; top: -4px;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  color: var(--phosphor-dim);
+  white-space: nowrap;
+  background: rgba(7,10,12,0.7);
+  padding: 0 4px;
+}
+.lm.dropped { animation: lm-drop 400ms steps(3) forwards; }
+.lm.dropped::before, .lm.dropped::after { background: var(--amber); }
+.lm.dropped .lm-label { color: var(--amber); }
+@keyframes lm-pop {
+  0%   { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes lm-drop {
+  0%   { opacity: 1; }
+  100% { opacity: 0; transform: translateY(3px); }
+}
+.stage-caption {
+  position: absolute;
+  left: 10px; bottom: 8px;
+  font-size: 10.5px;
+  color: var(--amber);
+  letter-spacing: 0.08em;
+  background: rgba(7,10,12,0.72);
+  padding: 2px 7px;
+  border-radius: 2px;
+  z-index: 3;
+}
+
+/* DB feed rows. */
+.dbfeed {
+  position: absolute;
+  inset: 0;
+  padding: 8px 10px;
+  font-size: 10.5px;
+  line-height: 1.65;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.dbrow { color: var(--phosphor-faint); white-space: pre; }
+.dbrow.miss { color: var(--phosphor-dim); }
+.dbrow.near { color: var(--amber); }
+.dbrow.done { color: var(--phosphor); }
+.db-counter {
+  position: absolute;
+  top: 0; right: 0;
+  padding: 4px 10px;
+  font-size: 10px;
+  color: var(--amber);
+  letter-spacing: 0.08em;
+  background: rgba(7,10,12,0.8);
+  border-left: var(--hairline);
+  border-bottom: var(--hairline);
+  z-index: 2;
+}
+
+/* Telemetry (ring gauge + hedged readouts). */
+.telemetry {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+}
+.telemetry .tele-note {
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber);
+  text-align: center;
+}
+.telemetry .tele-sub {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--phosphor-dim);
+  text-align: center;
+}
+
+/* Bottom strip: spectrum + hex + status + progress. */
+.hud-bottom {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 12px;
+  height: 96px;
+}
+.hex-ticker {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 2px 10px;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--phosphor-faint);
+  background: rgba(7,10,12,0.7);
+  border-top: var(--hairline);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.hud-status {
+  position: absolute;
+  inset: 0;
+  padding: 6px 12px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  font-size: 11px;
+  overflow: hidden;
+}
+.hud-status .status-line { font-size: 11px; }
+.hud-progress {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  background: rgba(7,10,12,0.7);
+  border-top: var(--hairline);
+}
+.hud-progress .meter { flex: 1; height: 7px; }
+.hud-progress .hud-pct {
+  font-size: 11px;
+  color: var(--phosphor);
+  min-width: 5ch;
+  text-align: right;
+}
+
+/* FX tier degradations. */
+:root[data-fx="1"] .tile::before,
+:root[data-fx="0"] .tile::before { animation: none; display: none; }
+:root[data-fx="0"] .tex-scanbar { display: none; }
+:root[data-fx="0"] .crt { animation: none; }
+:root[data-fx="0"] .hpanel { animation: none; }
+:root[data-fx="0"] .stage-well.zap canvas.stage-img { animation: none; }
+:root[data-fx="0"] .seal-ring, :root[data-fx="0"] .radar::before, :root[data-fx="0"] .radar::after { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen--access.rolling,
+  .screen--access.wiping,
+  .crt.shake,
+  .stage-well.zap canvas.stage-img,
+  .stage-well.zap::after,
+  .stage-well canvas.stage-img,
+  .hpanel { animation: none; }
+}
+
+/* ============================================================================
+   PERSONALITY & BEHAVIOUR LAYER (voice lines, dwell, session, power-down)
+   ============================================================================ */
+
+/* PERSONA's voice lines in the pipeline log — amber, prefixed, set apart from
+   the mechanical status strings. */
+.status-line.voice { color: var(--amber); }
+.status-line.voice::before { content: "▍ "; color: var(--amber-dim); }
+
+/* Dwell acknowledgement in the library sidebar. */
+.side-awaiting {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--phosphor-dim);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.side-note.flicker { animation: note-flicker 900ms steps(2) 1; }
+@keyframes note-flicker {
+  0%   { opacity: 1; }
+  25%  { opacity: 0.35; }
+  50%  { opacity: 1; }
+  75%  { opacity: 0.55; }
+  100% { opacity: 1; }
+}
+
+/* DB feed: the Option-B near-resolve flash and its retraction. The match line
+   is the ONLY bright-bold moment in the feed — and it exists to be retracted. */
+.dbrow.match {
+  color: var(--phosphor);
+  font-weight: 700;
+  text-shadow: var(--glow-phosphor);
+}
+.dbrow.retract {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* In-world power-down before the idle reset (results screen only): panels dim
+   in sequence, then the terminate note breathes until the cut to library. */
+.screen--results.power-down .results-body > .panel:nth-child(1) { opacity: 0.12; transition: opacity 600ms ease 0ms; }
+.screen--results.power-down .results-body > .panel:nth-child(2) { opacity: 0.12; transition: opacity 600ms ease 260ms; }
+.screen--results.power-down .results-body > .panel:nth-child(3) { opacity: 0.16; transition: opacity 600ms ease 520ms; }
+.screen--results.power-down .xref { opacity: 0.1; transition: opacity 600ms ease 780ms; }
+.screen--results.power-down .status-banner { opacity: 0.25; transition: opacity 600ms ease 900ms; }
+.terminate-note {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 42%;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--phosphor-dim);
+  animation: pulse 1.1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ---- Redaction / sealed-record treatment (ARJUN cleared archetype) -------- */
+/* Redacted key/value cell → an ink bar instead of a value. */
+.kv-value.redacted-bar { margin-top: 6px; }
+.kv-value.redacted-bar .ink {
+  display: block;
+  height: 14px;
+  width: 100%;
+  background: #05070a;
+  box-shadow: inset 0 0 0 1px #12181d;
+  border-radius: 1px;
+}
+/* Redacted distinguishing feature → red bullet + ink bar. */
+.features li.sealed { position: relative; padding-left: 18px; }
+.features li.sealed::before { content: "▪"; position: absolute; left: 0; color: var(--alert); }
+.features li.sealed .ink {
+  display: inline-block;
+  height: 12px;
+  width: 72%;
+  vertical-align: middle;
+  background: #05070a;
+  box-shadow: inset 0 0 0 1px #12181d;
+  border-radius: 1px;
+}
+/* Cleared/sealed confidence anchor: no % — the score area itself is sealed.
+   RED marks the redaction (reserved use); the CLEARED status stays phosphor. */
+.conf--cleared .conf-flag { color: var(--phosphor); border-color: var(--phosphor-faint); }
+.conf-sealed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0 4px;
+}
+.conf-sealed .ink {
+  display: block;
+  height: 30px;
+  width: 78%;
+  background: #05070a;
+  box-shadow: inset 0 0 0 1px #12181d, var(--glow-alert);
+  border-radius: 2px;
+}
+.conf-sealed .sealed-word {
+  color: var(--alert);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.22em;
+  text-shadow: var(--glow-alert);
+}
+
+/* ============================================================================
+   CRAFT PASS — kill the last generic-web-app tells; one material language.
+   ============================================================================ */
+/* No default focus rings (kiosk: keyboard nav is fully custom-indicated). */
+:focus, :focus-visible { outline: none; }
+/* Even if selection ever slips through the guards, it must not flash blue. */
+::selection { background: transparent; color: inherit; }
+/* Authored cursors: evidence gets a crosshair (forensic targeting), controls
+   get pointer — never the default arrow on an interactive surface. */
+.tile, .tile * { cursor: crosshair; }
+.begin-cta { cursor: pointer; }
+/* Consistent material light: every raised panel is lit faintly from above —
+   one glow direction across the whole terminal. */
+.panel,
+.hpanel,
+.library-side,
+.status-banner,
+.post-log,
+.boot-log {
+  box-shadow: inset 0 1px 0 rgba(52, 245, 208, 0.045), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+/* Tabular figures in every numeric HUD readout (no jitter at any size). */
+.db-counter, .hud-pct, .hex-ticker, .lm-label, .progress-eta, .ac-clock,
+.hud-phase, .tele-note { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+/* Micro-typography: slightly tighter leading on dense readouts; keep labels
+   from orphaning at the sizes actually used. */
+.dbfeed, .hud-status { letter-spacing: 0.02em; }
+.kv-key, .label, .hpanel-head { white-space: nowrap; }
